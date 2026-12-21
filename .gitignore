@@ -1,0 +1,21 @@
+venv/
+__pycache__/
+flask_session/
+.env
+*.db
+
+# Fotos: solo se suben las de las obras
+static/images/*
+!static/images/Personas.jpeg
+!static/images/WhatsApp_Image_2025-01-22_at_14.38.42.jpeg
+!static/images/WhatsApp_Image_2025-01-22_at_14.39.35.jpeg
+!static/images/WhatsApp_Image_2025-01-22_at_15.09.42.jpeg
+!static/images/WhatsApp_Image_2025-01-22_at_15.12.28.jpeg
+!static/images/084bce22231791d8e3017767edb058e3.jpg
+!static/images/0b420d196e41f52c022df28234048264.jpg
+!static/images/11e13a73cc590c526b10d48e588d3739.jpg
+!static/images/515f1dc56ae135f2989aa9bce45333de.jpg
+!static/images/672015e5e9ab0a0928beed2516248c49.jpg
+!static/images/6c19f6f8803d9b396f7fcc23f49afdfb.jpg
+!static/images/cbe405f39efee9abbd2ff591684556b3.jpg
+!static/images/e97654c3ec623a69248dd3bce04a6a1c.png

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 350">
+  <!-- Cada unidad es 1 cm: la escena mide 280 x 350 cm y el sillón 200 cm de ancho -->
+  <defs>
+    <linearGradient id="pared" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1ECE3"/><stop offset="1" stop-color="#DDD4C6"/></linearGradient>
+    <linearGradient id="piso" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A98463"/><stop offset="1" stop-color="#C09A77"/></linearGradient>
+    <linearGradient id="tela" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A9F8C"/><stop offset="1" stop-color="#7F8573"/></linearGradient>
+    <linearGradient id="asiento" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9AE9B"/><stop offset="1" stop-color="#8A907D"/></linearGradient>
+    <filter id="sombra" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="280" height="300" fill="url(#pared)"/>
+  <rect y="291" width="280" height="10" fill="#F7F3EC"/>
+  <rect y="300" width="280" height="1" fill="#7D5F46"/>
+  <rect y="301" width="280" height="49" fill="url(#piso)"/>
+  <g stroke="#8F6D50" stroke-width=".5" opacity=".6"><path d="M0 311H280M0 324H280M0 339H280M50 301V311M170 301V311M110 311V324M235 311V324M30 324V339M155 324V339M90 339V350M215 339V350"/></g>
+  <ellipse cx="140" cy="329" rx="128" ry="13" fill="#E3D8C6"/>
+  <ellipse cx="140" cy="329" rx="119" ry="10" fill="none" stroke="#C7B69C" stroke-width="1"/>
+  <ellipse cx="140" cy="314" rx="100" ry="5" fill="#3B2A1E" opacity=".4" filter="url(#sombra)"/>
+  <g fill="#5E3F2A"><path d="M52 300h6l-1 14h-3zM222 300h6l-2 14h-3z"/></g>
+  <rect x="50" y="220" width="180" height="70" rx="12" fill="url(#tela)"/>
+  <path d="M140 224V268" stroke="#6D7362" stroke-width="1"/>
+  <rect x="58" y="262" width="82" height="22" rx="6" fill="url(#asiento)"/>
+  <rect x="140" y="262" width="82" height="22" rx="6" fill="url(#asiento)"/>
+  <rect x="50" y="282" width="180" height="20" rx="4" fill="#777D6B"/>
+  <rect x="40" y="242" width="22" height="61" rx="9" fill="url(#tela)"/>
+  <rect x="218" y="242" width="22" height="61" rx="9" fill="url(#tela)"/>
+  <rect x="67" y="231" width="36" height="34" rx="6" fill="#B4704C" transform="rotate(-9 85 248)"/>
+  <rect x="180" y="232" width="34" height="33" rx="6" fill="#E9DFCF" transform="rotate(8 197 248)"/>
+  <!-- Planta -->
+  <g fill="none" stroke="#5F7350" stroke-width="1.5"><path d="M259 283C258 260 256 245 250 228M259 283C260 255 262 240 266 220M259 283C263 262 268 252 275 243"/></g>
+  <g fill="#6F8560"><ellipse cx="249" cy="226" rx="5" ry="12" transform="rotate(-20 249 226)"/><ellipse cx="267" cy="217" rx="5" ry="13" transform="rotate(12 267 217)"/><ellipse cx="274" cy="243" rx="4" ry="10" transform="rotate(38 274 243)"/><ellipse cx="253" cy="249" rx="4" ry="10" transform="rotate(-38 253 249)"/><ellipse cx="264" cy="247" rx="4" ry="10" transform="rotate(22 264 247)"/></g>
+  <path d="M247 281h24l-3 31h-18z" fill="#B98A68"/><rect x="245" y="278" width="28" height="6" rx="2" fill="#C99A77"/>
+</svg>

@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% block title %}Carrito{% endblock %}
+{% block main %}
+<h1 class="page-title">Carrito</h1>
+{% if products %}
+<div class="panel">
+    {% if not user %}
+    <p>Tu carrito puede perderse al cerrar el navegador. Para guardarlo, <a href="{{ url_for('login') }}">iniciá sesión</a>.</p>
+    {% endif %}
+    {% for product in products %}
+    <div class="cart-item">
+        <img src="{{ product.image_path }}" alt="">
+        <div>
+            <h2><a href="{{ url_for('product', product_id=product.id) }}">{{ product.title }}</a></h2>
+            {% if product.available %}<p>{{ product.price|pesos }}</p>
+            {% else %}<p class="muted">Ya no está disponible, no se suma al total.</p>{% endif %}
+        </div>
+        <form action="{{ url_for('remove_from_cart', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-delete btn-sm">Quitar</button>
+        </form>
+    </div>
+    {% endfor %}
+    {% if ahorro %}
+    <p class="totals">Subtotal: {{ subtotal|pesos }}<br>Descuento del {{ porcentaje }}%: -{{ ahorro|pesos }}<br><span class="muted">Motivo: {{ motivo }}</span></p>
+    {% endif %}
+    <p class="totals"><strong>Total{{ " con descuento" if ahorro }}: {{ total|pesos }}</strong></p>
+    <div class="cart-actions">
+        <form action="{{ url_for('empty_cart') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary-soft">Vaciar carrito</button>
+        </form>
+        {% if subtotal %}
+        <form action="{{ url_for('checkout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-proced">Comprar por WhatsApp</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<p>Tu carrito está vacío.</p>
+{% endif %}
+{% endblock %}

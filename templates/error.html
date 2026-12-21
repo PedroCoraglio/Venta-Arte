@@ -1,0 +1,7 @@
+{% extends "layout.html" %}
+{% block title %}Ups{% endblock %}
+{% block main %}
+<h1 class="page-title">Ups</h1>
+<p>{{ mensaje }}</p>
+<p><a class="btn btn-proced" href="{{ url_for('index') }}">Volver al inicio</a></p>
+{% endblock %}

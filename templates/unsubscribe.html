@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}Dejar de recibir mails{% endblock %}
+{% block main %}
+<h1 class="page-title">Dejar de recibir mails</h1>
+<form class="panel form-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p>¿Querés dejar de recibir nuestras promociones?</p>
+    <button class="btn btn-proced" type="submit">Sí, no quiero más mails</button>
+</form>
+{% endblock %}

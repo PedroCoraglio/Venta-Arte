@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}Inicio{% endblock %}
+{% block main %}
+<section class="hero">
+    <h1>Virginia Simonetti</h1>
+    <p>Pinturas y cerámica hechas a mano en Argentina.</p>
+    <blockquote>“Me gusta hacer piezas en el torno, me encanta retornarlas, bruñirlas y ver cómo, desde el simple barro, se puede ir construyendo algo que no se sabe en qué va a terminar”</blockquote>
+    <a class="btn btn-proced" href="{{ url_for('about') }}">Conocé mi historia</a>
+</section>
+{% if products %}
+<h2 class="section-title">Últimas obras</h2>
+<div class="product-grid">
+    {% for product in products %}{% include "_product_card.html" %}{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

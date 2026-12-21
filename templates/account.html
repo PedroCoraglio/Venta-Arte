@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Mi cuenta{% endblock %}
+{% block main %}
+<h1 class="page-title">Mi cuenta</h1>
+<form class="panel form-panel" action="{{ url_for('account') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p>Hola, <strong>{{ user.username }}</strong>.
+    {% if descuento %}Tenés un <strong>{{ descuento }}% de descuento</strong>, que se aplica solo en el carrito. Motivo: {{ motivo }}.
+    {% else %}A los {{ dias }} días de haberte registrado vas a tener un {{ porcentaje }}% de descuento.{% endif %}</p>
+    <label for="email">Email</label>
+    <input class="form-control" id="email" name="email" type="email" value="{{ user.email or '' }}" autocomplete="email">
+    <label class="check"><input type="checkbox" name="accepts_promos" value="1" {{ "checked" if user.accepts_promos }}> Quiero recibir descuentos por mail</label>
+    <button class="btn btn-proced" type="submit">Guardar</button>
+</form>
+{% endblock %}

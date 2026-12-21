@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% set titulo = "Editar obra" if product else "Nueva publicación" %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block main %}
+<h1 class="page-title">{{ titulo }}</h1>
+<form class="panel form-panel" action="{{ url_for('edit_product', product_id=product.id) if product else url_for('new_post') }}" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="category">Categoría</label>
+    <select class="form-select" id="category" name="category" required>
+        <option value="">Elegí una</option>
+        {% for slug, nombre in categorias.items() %}
+        <option value="{{ slug }}" {{ "selected" if form.category == slug }}>{{ nombre }}</option>
+        {% endfor %}
+    </select>
+    {% if product %}<img class="form-photo" src="{{ product.image_path }}" alt="Foto actual">{% endif %}
+    <label for="image">{{ "Cambiar la foto principal (opcional)" if product else "Foto principal" }}: JPG, PNG o WebP, hasta 10 MB</label>
+    <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" {{ "required" if not product }}>
+    {% if photos %}
+    <p class="mb-0">Otras fotos: marcá las que quieras quitar</p>
+    <div class="form-photos">
+        {% for photo in photos %}
+        <label><img class="form-photo" src="{{ photo.image_path }}" alt="Foto {{ loop.index + 1 }}"><input type="checkbox" name="remove_photo" value="{{ photo.id }}"> Quitar</label>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <label for="photos">Agregar más fotos (opcional, podés elegir varias juntas)</label>
+    <input class="form-control" id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+    <label for="title">Título</label>
+    <input class="form-control" id="title" name="title" value="{{ form.title }}" required>
+    <label for="price">Precio en pesos</label>
+    <input class="form-control" id="price" name="price" type="number" min="1" max="999999999" value="{{ form.price }}" required>
+    <div class="form-group" data-category="pintura">
+        <label for="height_cm">Alto en cm</label>
+        <input class="form-control" id="height_cm" name="height_cm" inputmode="decimal" value="{{ '%g'|format(form.height_cm) if form.height_cm is number else form.height_cm or '' }}" required>
+        <label for="width_cm">Ancho en cm</label>
+        <input class="form-control" id="width_cm" name="width_cm" inputmode="decimal" value="{{ '%g'|format(form.width_cm) if form.width_cm is number else form.width_cm or '' }}" required>
+        <small class="muted">Con estas medidas se arma sola la imagen del cuadro sobre un sillón.</small>
+    </div>
+    <div class="form-group" data-category="ceramica">
+        <label for="measures">Medidas, con la unidad (ej: 26 cm de alto)</label>
+        <input class="form-control" id="measures" name="measures" value="{{ form.measures }}" required>
+    </div>
+    <label for="technique">Técnica</label>
+    <input class="form-control" id="technique" name="technique" value="{{ form.technique }}" required>
+    <label for="description">Descripción (opcional)</label>
+    <textarea class="form-control" id="description" name="description" rows="4">{{ form.description }}</textarea>
+    <button class="btn btn-proced" type="submit">{{ "Guardar cambios" if product else "Publicar" }}</button>
+</form>
+<script>
+    // Muestra las medidas que corresponden a la categoría elegida
+    const categoria = document.getElementById("category");
+    function mostrarMedidas() {
+        for (const grupo of document.querySelectorAll("[data-category]")) {
+            const visible = grupo.dataset.category === categoria.value;
+            grupo.hidden = !visible;
+            for (const campo of grupo.querySelectorAll("input")) campo.disabled = !visible;
+        }
+    }
+    categoria.addEventListener("change", mostrarMedidas);
+    mostrarMedidas();
+</script>
+{% endblock %}

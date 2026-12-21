@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}Blog{% endblock %}
+{% block main %}
+<h1 class="page-title">Blog</h1>
+{% if user and user.is_admin %}
+<form class="panel form-panel" action="{{ url_for('new_blog') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="content">Nueva entrada</label>
+    <textarea class="form-control" id="content" name="content" rows="4" required></textarea>
+    <button class="btn btn-proced" type="submit">Publicar</button>
+</form>
+{% endif %}
+<div class="blog-container">
+    {% for publication in publications %}
+    <article class="panel">
+        <p class="description">{{ publication.content }}</p>
+        <p class="date">{{ publication.date_publication|fecha }}</p>
+        {% if user and user.is_admin %}
+        <form action="{{ url_for('delete_blog', blog_id=publication.id) }}" method="post" onsubmit="return confirm('¿Eliminar esta entrada?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-delete btn-sm">Eliminar</button>
+        </form>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endblock %}

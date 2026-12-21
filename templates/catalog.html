@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<h1 class="page-title">{{ title }}</h1>
+{% if user and user.is_admin %}
+<p><a href="{{ url_for('new_post') }}" class="btn btn-proced">Nueva publicación</a></p>
+{% endif %}
+<div class="product-grid">
+    {% for product in products %}{% include "_product_card.html" %}{% else %}
+    <p>Todavía no hay obras publicadas.</p>
+    {% endfor %}
+</div>
+{% endblock %}
