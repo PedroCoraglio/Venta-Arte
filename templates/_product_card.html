@@ -1,17 +1,31 @@
+{% from "_stepper.html" import stepper %}
 <article class="product-card">
     <a href="{{ url_for('product', product_id=product.id) }}" class="product-photo">
         <img src="{{ product.image_path }}" alt="{{ product.title }}" loading="lazy">
-        {% if not product.available %}<span class="sold">Vendida</span>{% endif %}
+        {% if not product.stock %}<span class="sold">Vendida</span>{% endif %}
     </a>
     <h3><a href="{{ url_for('product', product_id=product.id) }}">{{ product.title }}</a></h3>
     <p class="price">{{ product.price|pesos }}</p>
     <p class="muted">{{ product.measures }}</p>
+    {% if product.kind == "utilitaria" and not product.stock %}
+    <p><a href="{{ url_for('product', product_id=product.id) }}">Se puede encargar</a></p>
+    {% endif %}
     {% if user and user.is_admin %}
+    {% if product.kind == "utilitaria" %}
+    <form class="stock-row" action="{{ url_for('change_stock', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="stock-{{ product.id }}">En stock</label>
+        {{ stepper("stock-" ~ product.id, "stock", product.stock, 0, 9999) }}
+        <button type="submit" class="btn btn-proced btn-sm" data-save>Guardar stock</button>
+    </form>
+    {% endif %}
     <div class="admin-actions">
         <a class="btn btn-secondary-soft btn-sm" href="{{ url_for('edit_product', product_id=product.id) }}">Editar</a>
-        <form action="{{ url_for('toggle_available', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-secondary-soft btn-sm">{{ "Marcar vendida" if product.available else "Volver a vender" }}</button>
+        {% if product.kind != "utilitaria" %}
+        <form action="{{ url_for('change_stock', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="stock" value="{{ 0 if product.stock else 1 }}">
+            <button type="submit" class="btn btn-secondary-soft btn-sm">{{ "Marcar vendida" if product.stock else "Volver a vender" }}</button>
         </form>
+        {% endif %}
         <form action="{{ url_for('delete_product', product_id=product.id) }}" method="post" onsubmit="return confirm('¿Eliminar esta obra? No se puede deshacer.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-delete btn-sm">Eliminar</button>
         </form>

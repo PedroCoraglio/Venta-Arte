@@ -73,7 +73,7 @@ class Pruebas(unittest.TestCase):
         return n
 
     def obra(self, **cambios):
-        return {"category": "ceramica", "title": "Taza", "price": "500", "measures": "m",
+        return {"category": "ceramica", "title": "Taza", "price": "500", "measures": "m", "kind": "unica",
                 "technique": "t", "description": "d", "image": (io.BytesIO(JPG), "foto.jpg"), **cambios}
 
     def test_paginas(self):
@@ -82,14 +82,14 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(Navegador().get("/producto/999").status_code, 404)
 
     def test_solo_admin(self):
-        urls = ("/new_post", "/producto/1/editar", "/new_blog", "/producto/1/eliminar", "/producto/1/disponible", "/blog/2/eliminar")
+        urls = ("/new_post", "/producto/1/editar", "/new_blog", "/producto/1/eliminar", "/producto/1/stock", "/blog/2/eliminar")
         blogs = self.sql("SELECT COUNT(*) FROM blogs")
         comun = Navegador()
         comun.registrar("ana")
         for url in urls:
             self.assertEqual(Navegador().post(url, content="x").location, "/login", url)
             self.assertEqual(comun.post(url, content="x").status_code, 403, url)
-        self.assertEqual(self.sql("SELECT COUNT(*), SUM(available) FROM products"), [(2, 2)])
+        self.assertEqual(self.sql("SELECT COUNT(*), SUM(stock) FROM products"), [(2, 2)])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM blogs"), blogs)
 
     def test_csrf(self):
@@ -104,7 +104,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(a.post("/new_post", **self.obra()).status_code, 302)
         fotos = self.sql("SELECT image_path FROM products WHERE title = 'Taza'")
         self.assertEqual(len(set(fotos)), 2)
-        a.post("/producto/1/disponible")
+        a.post("/producto/1/stock", stock="0")
         self.assertIn("Vendida", a.get("/pintura").data.decode())
         a.post("/producto/1/eliminar")
         self.assertEqual(a.get("/producto/1").status_code, 404)
@@ -217,10 +217,70 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(texto.count("Obra 1"), 1)
         self.assertIn("Total: $3.000", texto)
         self.assertIn(b"Obra 1", n.get("/cart").data)
-        self.sql("UPDATE products SET available = 0 WHERE id = 1")
+        self.sql("UPDATE products SET stock = 0 WHERE id = 1")
         self.assertIn("Total: $2.000", unquote(n.post("/checkout").location))
         n.post("/cart/quitar/2")
         self.assertEqual(n.post("/checkout").location, "/cart")
+
+    def test_tipos_y_stock(self):
+        a = self.admin()
+        # Las pinturas y las cerámicas únicas valen 1, aunque manden otro stock
+        cuadro = {"category": "pintura", "height_cm": "70", "width_cm": "50", "kind": "utilitaria", "stock": "9"}
+        for datos in (cuadro, {"kind": "unica", "stock": "9"}):
+            url = a.post("/new_post", **self.obra(**datos)).location
+            self.assertEqual(self.sql("SELECT kind, stock FROM products ORDER BY id DESC LIMIT 1"), [("unica", 1)])
+        a.post(url + "/stock", stock="5")
+        a.post(url + "/stock", stock="0")
+        a.post(url + "/editar", **self.obra())  # Editar no la vuelve a poner a la venta
+        self.assertEqual(self.sql("SELECT stock FROM products ORDER BY id DESC LIMIT 1"), [(0,)])
+        self.assertNotIn("ncargar", Navegador().get(url).data.decode())
+
+        for malo in ({"kind": ""}, {"kind": "otra"}, {"kind": "utilitaria"}, {"kind": "utilitaria", "stock": "-1"},
+                     {"kind": "utilitaria", "stock": "1.5"}):
+            self.assertEqual(a.post("/new_post", **self.obra(**malo)).status_code, 400, malo)
+        url = a.post("/new_post", **self.obra(kind="utilitaria", stock="6")).location
+        self.assertIn('name="stock" type="number" min="0" max="9999" value="6"', a.get(url + "/editar").data.decode())
+        for enviado, queda in (("4", 4), ("", 4), ("abc", 4), ("0", 0)):
+            a.post(url + "/stock", stock=enviado)
+            self.assertEqual(self.sql("SELECT stock FROM products ORDER BY id DESC LIMIT 1"), [(queda,)])
+        catalogo = Navegador().get("/ceramica").data.decode()
+        self.assertIn("Vendida", catalogo)
+        self.assertIn("Se puede encargar", catalogo)
+
+    def test_encargos(self):
+        self.sql("""INSERT INTO products (id, category, title, description, image_path, price, measures, technique, kind, stock)
+                    VALUES (5, 'ceramica', 'Taza', '', '/x.jpg', 100, 'm', 't', 'utilitaria', 4)""")
+        anonimo, ana = Navegador(), Navegador()
+        ana.registrar("ana")
+        for n in (anonimo, ana):  # El carrito de la sesión y el de la base se comportan igual
+            n.post("/cart/agregar/5", quantity="3")
+            n.post("/cart/agregar/1", quantity="7")  # Única: siempre una sola
+            texto = unquote(n.post("/checkout").location)
+            self.assertIn("- Taza x 3: $300\n", texto)
+            self.assertIn("- Obra 1: $1.000\n", texto)
+            self.assertIn("Total: $1.300", texto)
+            n.post("/cart/cantidad/5", quantity="6")
+            for malo in ("0", "-1", "abc", "100", "²"):
+                n.post("/cart/cantidad/5", quantity=malo)
+            n.post("/cart/cantidad/1", quantity="3")
+            n.post("/cart/cantidad/2", quantity="3")  # No está en el carrito
+            texto = unquote(n.post("/checkout").location)
+            self.assertIn("- Taza x 6: $600 (4 en stock y 2 por encargo)\n", texto)
+            self.assertIn("Total: $1.600", texto)
+            self.assertIn("4 en stock y 2 por encargo", n.get("/cart").data.decode())
+
+        self.sql("UPDATE products SET stock = 0")
+        self.assertIn(">Encargar</button>", Navegador().get("/producto/5").data.decode())
+        texto = unquote(anonimo.post("/checkout").location)
+        self.assertIn("quiero encargar", texto)
+        self.assertIn("- Taza x 6: $600 (por encargo)\n", texto)
+        self.assertNotIn("Obra 1", texto)
+        nuevo = Navegador()
+        nuevo.post("/cart/agregar/1")
+        self.assertIn("vacío", nuevo.get("/cart").data.decode())
+        nuevo.post("/cart/agregar/5", quantity="12")
+        nuevo.registrar("beto")
+        self.assertIn("Taza x 12", unquote(nuevo.post("/checkout").location))
 
     def test_registro_invalido(self):
         n = Navegador()

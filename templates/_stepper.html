@@ -1,0 +1,8 @@
+{# Número con botones − y +. El botón de guardar, si hay, aparece solo cuando el número cambió. #}
+{% macro stepper(id, name, value, min, max) %}
+<div class="stepper">
+    <button type="button" data-step="-1" aria-label="Restar uno">−</button>
+    <input id="{{ id }}" name="{{ name }}" type="number" min="{{ min }}" max="{{ max }}" value="{{ value }}" required>
+    <button type="button" data-step="1" aria-label="Sumar uno">+</button>
+</div>
+{% endmacro %}

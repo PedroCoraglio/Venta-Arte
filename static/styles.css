@@ -45,6 +45,19 @@ main .btn-proced:hover { background: var(--arcilla-oscura); color: #fff; }
 .sold { position: absolute; top: .5rem; left: .5rem; background: var(--texto); color: #fff; padding: .2rem .6rem; border-radius: 4px; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 
+/* Número con botones − y + */
+.stepper { display: inline-flex; width: fit-content; border: 1px solid var(--borde); border-radius: 999px; background: #fff; overflow: hidden; }
+.stepper:focus-within { border-color: var(--arcilla); }
+.stepper button { width: 40px; height: 40px; border: 0; background: none; color: var(--arcilla); font-size: 1.25rem; line-height: 1; }
+.stepper button:hover:not(:disabled) { background: var(--fondo); }
+.stepper button:disabled { opacity: .35; }
+.stepper input { width: 3rem; border: 0; background: none; text-align: center; font-weight: 600; color: var(--texto); outline: none; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.quantity-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.cart-item .quantity-row { margin-top: .5rem; }
+.stock-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .6rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--borde); }
+.stock-row .btn { grid-column: 1 / -1; }
+
 .product-page { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: start; }
 .gallery { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
 .gallery .carousel-item { aspect-ratio: 4 / 5; overflow: hidden; }

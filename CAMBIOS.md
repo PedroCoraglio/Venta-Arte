@@ -17,6 +17,7 @@ Para cambiar la contraseña de un usuario: `venv\Scripts\python.exe -m flask cam
 | `migrar.py` | Pasó la base vieja al formato nuevo. Ya se ejecutó |
 | `migrar_2.py` | Sacó el peso y el estilo de las obras. Ya se ejecutó |
 | `migrar_3.py` | Agregó las fotos adicionales y el alto y ancho de las pinturas. Ya se ejecutó |
+| `migrar_4.py` | Agregó el tipo de obra, el stock y las cantidades del carrito. En el servidor hay que ejecutarlo una vez |
 | `static/living.svg` | El living donde se muestran las pinturas a escala |
 | `enviar_recordatorios.py` | Mails a quienes hace un mes que no entran |
 | `tests.py` | Pruebas automáticas |
@@ -31,7 +32,9 @@ Para cambiar la contraseña de un usuario: `venv\Scripts\python.exe -m flask cam
 ## Productos y carrito
 - Una sola tabla `products` reemplaza a `paintings` y `ceramics`.
 - El carrito guarda qué obra es, no una copia de sus datos.
-- Cada obra se vende una sola vez y se puede marcar como vendida.
+- Las pinturas y las cerámicas únicas se venden una sola vez y no se encargan.
+- Las cerámicas utilitarias llevan stock. Lo que se pide por encima del stock va por encargo.
+- El stock no baja solo: se cambia desde el catálogo cuando la venta se concreta por WhatsApp.
 - El carrito pasa a la cuenta al iniciar sesión y no se vacía al ir a WhatsApp.
 - Cada obra tiene su enlace: `/producto/1`.
 - Las obras ya no tienen peso ni estilo, la descripción es opcional y se pueden editar.

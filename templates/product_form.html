@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "_stepper.html" import stepper %}
 {% set titulo = "Editar obra" if product else "Nueva publicación" %}
 {% block title %}{{ titulo }}{% endblock %}
 {% block main %}
@@ -28,6 +29,20 @@
     <input class="form-control" id="title" name="title" value="{{ form.title }}" required>
     <label for="price">Precio en pesos</label>
     <input class="form-control" id="price" name="price" type="number" min="1" max="999999999" value="{{ form.price }}" required>
+    <div class="form-group" data-category="ceramica">
+        <label for="kind">Tipo de cerámica</label>
+        <select class="form-select" id="kind" name="kind" required>
+            <option value="">Elegí uno</option>
+            {% for slug, nombre in tipos.items() %}
+            <option value="{{ slug }}" {{ "selected" if form.kind == slug }}>{{ nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-group" data-category="ceramica" data-kind="utilitaria">
+        <label for="stock">¿Cuántas tenés para vender?</label>
+        {{ stepper("stock", "stock", form.stock, 0, 9999) }}
+        <small class="muted">El precio es por cada una. Si vendés juegos (por ejemplo, de 6 tazas), poné el precio del juego y contá cuántos juegos tenés. Cuando no quede ninguna, se va a poder encargar.</small>
+    </div>
     <div class="form-group" data-category="pintura">
         <label for="height_cm">Alto en cm</label>
         <input class="form-control" id="height_cm" name="height_cm" inputmode="decimal" value="{{ '%g'|format(form.height_cm) if form.height_cm is number else form.height_cm or '' }}" required>
@@ -46,16 +61,18 @@
     <button class="btn btn-proced" type="submit">{{ "Guardar cambios" if product else "Publicar" }}</button>
 </form>
 <script>
-    // Muestra las medidas que corresponden a la categoría elegida
+    // Muestra solo los campos que corresponden a la categoría y al tipo elegidos
     const categoria = document.getElementById("category");
-    function mostrarMedidas() {
+    const tipo = document.getElementById("kind");
+    function mostrarCampos() {
         for (const grupo of document.querySelectorAll("[data-category]")) {
-            const visible = grupo.dataset.category === categoria.value;
+            const visible = grupo.dataset.category === categoria.value && (!grupo.dataset.kind || grupo.dataset.kind === tipo.value);
             grupo.hidden = !visible;
-            for (const campo of grupo.querySelectorAll("input")) campo.disabled = !visible;
+            for (const campo of grupo.querySelectorAll("input, select")) campo.disabled = !visible;
         }
     }
-    categoria.addEventListener("change", mostrarMedidas);
-    mostrarMedidas();
+    categoria.addEventListener("change", mostrarCampos);
+    tipo.addEventListener("change", mostrarCampos);
+    mostrarCampos();
 </script>
 {% endblock %}

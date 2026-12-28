@@ -11,12 +11,13 @@ Empezó como mi proyecto final de **CS50x (Harvard)** y después la seguí mejor
 - Galería con varias fotos de cada obra.
 - **Vista a escala:** cada pintura se muestra colgada sobre un sillón de 2 metros, según sus medidas reales, para darse una idea del tamaño.
 - Carrito sin necesidad de cuenta. Al registrarse o iniciar sesión, el carrito pasa a la cuenta.
+- Piezas utilitarias por cantidad, con opción de encargarlas cuando no hay stock.
 - Compra por WhatsApp con un mensaje ya armado: obras, precios, descuento, motivo y total.
 - Descuentos automáticos: por antigüedad de la cuenta y una promoción de regreso enviada por mail.
 - Sección "Sobre mí" y un blog.
 
 **Para la administradora**
-- Publicar, editar y borrar obras, y marcarlas como vendidas.
+- Publicar, editar y borrar obras, marcarlas como vendidas y llevar el stock de las piezas utilitarias.
 - Subir una foto principal y hasta 8 fotos más.
 - Escribir y borrar entradas del blog.
 
@@ -32,7 +33,7 @@ Empezó como mi proyecto final de **CS50x (Harvard)** y después la seguí mejor
 - **Fotos subidas:** se revisan por su contenido, no solo por la extensión, y se guardan con un nombre único.
 - **Base de datos relacional:** una tabla de obras y otra de fotos, relacionadas de uno a muchos. Hay migraciones con respaldo para cambiar la base sin perder datos.
 - **Código reutilizable:** publicar y editar comparten la misma función de validación.
-- **Pruebas automáticas:** 17 pruebas que usan una base temporal, sin tocar los datos reales.
+- **Pruebas automáticas:** 19 pruebas que usan una base temporal, sin tocar los datos reales.
 
 ## Estructura
 | Archivo | Para qué sirve |

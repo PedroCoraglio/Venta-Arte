@@ -2,6 +2,7 @@ import os
 import re
 import secrets
 import sqlite3
+from collections import Counter
 from datetime import datetime, timedelta
 from functools import wraps
 from getpass import getpass
@@ -24,6 +25,7 @@ app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024  # Todas las fotos juntas, h
 Session(app)
 
 CATEGORIAS = {"pintura": "Pinturas", "ceramica": "Cerámica"}
+TIPOS = {"unica": "Única (escultura, pieza irrepetible)", "utilitaria": "Utilitaria (tazas, platos, etc.)"}
 MAX_FOTO = 10 * 1024 * 1024  # 10 MB cada foto
 MAX_EXTRAS = 8               # Fotos además de la principal
 
@@ -131,7 +133,7 @@ def fecha(valor):
 
 @app.context_processor
 def datos_comunes():
-    return {"csrf_token": csrf_token, "user": g.get("user"), "categorias": CATEGORIAS}
+    return {"csrf_token": csrf_token, "user": g.get("user"), "categorias": CATEGORIAS, "tipos": TIPOS}
 
 
 # Páginas generales
@@ -139,7 +141,7 @@ def datos_comunes():
 @app.route("/")
 def index():
     ultimas = get_db().execute(
-        "SELECT * FROM products WHERE available = 1 ORDER BY date_publication DESC LIMIT 3").fetchall()
+        "SELECT * FROM products WHERE stock > 0 ORDER BY date_publication DESC LIMIT 3").fetchall()
     return render_template("index.html", products=ultimas)
 
 
@@ -181,7 +183,7 @@ def delete_blog(blog_id):
 @app.route("/<any(pintura, ceramica):category>")
 def catalog(category):
     products = get_db().execute(
-        "SELECT * FROM products WHERE category = ? ORDER BY available DESC, date_publication DESC",
+        "SELECT * FROM products WHERE category = ? ORDER BY stock > 0 DESC, date_publication DESC",
         (category,)).fetchall()
     return render_template("catalog.html", products=products, title=CATEGORIAS[category])
 
@@ -197,7 +199,7 @@ def buscar_producto(product_id):
 def product(product_id):
     product = buscar_producto(product_id)
     return render_template("product.html", product=product, photos=fotos_de(product_id),
-                           living=ubicar_en_living(product), in_cart=product_id in ids_del_carrito())
+                           living=ubicar_en_living(product), in_cart=product_id in cantidades_del_carrito())
 
 
 def extension_de_imagen(image):
@@ -221,7 +223,8 @@ def es_foto_valida(image):
 
 def leer_formulario(product=None):
     """Lee y revisa los datos de una obra. Devuelve (datos, foto principal, fotos extra, error)."""
-    campos = ["category", "title", "price", "measures", "height_cm", "width_cm", "technique", "description"]
+    campos = ["category", "title", "price", "measures", "height_cm", "width_cm", "technique", "description",
+              "kind", "stock"]
     form = {campo: request.form.get(campo, "").strip() for campo in campos}
     image = request.files.get("image") or None
     extras = [foto for foto in request.files.getlist("photos") if foto]
@@ -229,7 +232,14 @@ def leer_formulario(product=None):
     # Las pinturas llevan alto y ancho; las cerámicas, un texto libre
     es_pintura = form["category"] == "pintura"
     obligatorios = ["category", "title", "price", "technique"]
-    obligatorios += ["height_cm", "width_cm"] if es_pintura else ["measures"]
+    obligatorios += ["height_cm", "width_cm"] if es_pintura else ["measures", "kind"]
+
+    # Solo las cerámicas utilitarias llevan stock; todo lo demás es único
+    if es_pintura:
+        form["kind"] = "unica"
+    es_utilitaria = form["kind"] == "utilitaria"
+    if es_utilitaria:
+        obligatorios.append("stock")
 
     quedan = 0
     if product is not None:
@@ -238,12 +248,16 @@ def leer_formulario(product=None):
     error = None
     if form["category"] and form["category"] not in CATEGORIAS:
         error = "La categoría no es válida."
+    elif form["kind"] and form["kind"] not in TIPOS:
+        error = "El tipo de cerámica no es válido."
     elif not all(form[campo] for campo in obligatorios):
         error = "Falta completar algún dato. Solo la descripción puede quedar vacía."
     elif not re.fullmatch(r"[0-9]{1,9}", form["price"]) or int(form["price"]) < 1:
         error = "El precio tiene que ser un número entero, sin puntos ni comas."
     elif es_pintura and not all(leer_cm(form[campo]) for campo in ("height_cm", "width_cm")):
         error = "El alto y el ancho tienen que ser números en centímetros, por ejemplo 70 o 70,5."
+    elif es_utilitaria and leer_stock(form["stock"]) is None:
+        error = "La cantidad que tenés tiene que ser un número entero, por ejemplo 6."
     elif image is None and product is None:
         error = "Falta la foto principal."
     elif not all(es_foto_valida(foto) for foto in ([image] if image else []) + extras):
@@ -258,6 +272,18 @@ def leer_cm(texto):
     if not re.fullmatch(r"[0-9]{1,3}([.,][0-9])?", texto):
         return None
     return float(texto.replace(",", ".")) or None
+
+
+def leer_stock(texto):
+    """"6" -> 6. Devuelve None si no es un número entero de 0 a 9999."""
+    return int(texto) if re.fullmatch(r"[0-9]{1,4}", texto) else None
+
+
+def stock_de(form, product=None):
+    """El stock que se guarda. Una única nueva vale 1; al editarla sigue vendida (0) o a la venta (1)."""
+    if form["kind"] == "utilitaria":
+        return leer_stock(form["stock"])
+    return min(product["stock"], 1) if product else 1
 
 
 def medidas(form):
@@ -329,10 +355,11 @@ def new_post():
     alto, ancho, texto = medidas(form)
     db = get_db()
     cursor = db.execute(
-        """INSERT INTO products (category, title, price, measures, height_cm, width_cm, technique, description, image_path)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO products (category, title, price, measures, height_cm, width_cm, technique, description,
+                                 image_path, kind, stock)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (form["category"], form["title"], int(form["price"]), texto, alto, ancho, form["technique"],
-         form["description"], guardar_foto(image)))
+         form["description"], guardar_foto(image), form["kind"], stock_de(form)))
     guardar_extras(cursor.lastrowid, extras)
     db.commit()
     flash("Obra publicada.", "success")
@@ -356,9 +383,9 @@ def edit_product(product_id):
     db = get_db()
     db.execute(
         """UPDATE products SET category = ?, title = ?, price = ?, measures = ?, height_cm = ?, width_cm = ?,
-           technique = ?, description = ?, image_path = ? WHERE id = ?""",
+           technique = ?, description = ?, image_path = ?, kind = ?, stock = ? WHERE id = ?""",
         (form["category"], form["title"], int(form["price"]), texto, alto, ancho, form["technique"],
-         form["description"], image_path, product_id))
+         form["description"], image_path, form["kind"], stock_de(form, product), product_id))
     for photo_id in request.form.getlist("remove_photo"):
         db.execute("DELETE FROM product_photos WHERE id = ? AND product_id = ?", (photo_id, product_id))
     guardar_extras(product_id, extras)
@@ -367,14 +394,19 @@ def edit_product(product_id):
     return redirect(url_for("product", product_id=product_id))
 
 
-@app.route("/producto/<int:product_id>/disponible", methods=["POST"])
+@app.route("/producto/<int:product_id>/stock", methods=["POST"])
 @admin_required
-def toggle_available(product_id):
-    """Marca la obra como vendida, o la vuelve a poner a la venta."""
+def change_stock(product_id):
+    """Cambia cuántas quedan. En las únicas, 0 es vendida y 1 es a la venta."""
     product = buscar_producto(product_id)
-    db = get_db()
-    db.execute("UPDATE products SET available = ? WHERE id = ?", (0 if product["available"] else 1, product_id))
-    db.commit()
+    stock = leer_stock(request.form.get("stock", ""))
+    if stock is None or (product["kind"] == "unica" and stock > 1):
+        flash("El stock tiene que ser un número entero, por ejemplo 6.", "error")
+    else:
+        db = get_db()
+        db.execute("UPDATE products SET stock = ? WHERE id = ?", (stock, product_id))
+        db.commit()
+        flash("Stock guardado." if product["kind"] == "utilitaria" else "Cambio guardado.", "success")
     return redirect(url_for("catalog", category=product["category"]))
 
 
@@ -397,15 +429,16 @@ def email_valido(email):
 
 def iniciar_sesion(user_id):
     """Abre la sesión y pasa a la cuenta lo que había en el carrito."""
-    carrito = session.get("cart", [])
+    carrito = Counter(session.get("cart", []))
     session.clear()
     session["user_id"] = user_id
     app.session_interface.regenerate(session)  # Nuevo número de sesión, por seguridad
     db = get_db()
-    for product_id in carrito:
+    for product_id, cantidad in carrito.items():
         # El SELECT saltea las obras que ya no existen
-        db.execute("INSERT OR IGNORE INTO cart (user_id, product_id) SELECT ?, id FROM products WHERE id = ?",
-                   (user_id, product_id))
+        db.execute("""INSERT INTO cart (user_id, product_id, quantity) SELECT ?, id, ? FROM products WHERE id = ?
+                      ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = excluded.quantity""",
+                   (user_id, cantidad, product_id))
     db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user_id,))
     db.commit()
 
@@ -526,23 +559,58 @@ def descuento_de(user):
     return descuento, motivo
 
 
-def ids_del_carrito():
-    """Con cuenta, el carrito vive en la base; sin cuenta, en la sesión."""
+def cantidades_del_carrito():
+    """Devuelve {id de la obra: cantidad}. Con cuenta, el carrito vive en la base; sin cuenta, en la sesión."""
     if g.user is None:
-        return session.get("cart", [])
-    filas = get_db().execute("SELECT product_id FROM cart WHERE user_id = ? ORDER BY date_added", (g.user["id"],))
-    return [fila["product_id"] for fila in filas]
+        return Counter(session.get("cart", []))  # La sesión repite el id por cada unidad: [5, 5, 8]
+    filas = get_db().execute("SELECT product_id, quantity FROM cart WHERE user_id = ? ORDER BY date_added", (g.user["id"],))
+    return {fila["product_id"]: fila["quantity"] for fila in filas}
+
+
+def guardar_en_carrito(product_id, cantidad):
+    """Agrega la obra o, si ya estaba, cambia su cantidad."""
+    if g.user:
+        db = get_db()
+        db.execute("""INSERT INTO cart (user_id, product_id, quantity) VALUES (?, ?, ?)
+                      ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = excluded.quantity""",
+                   (g.user["id"], product_id, cantidad))
+        db.commit()
+    else:
+        carrito = session.get("cart", [])
+        lugar = carrito.index(product_id) if product_id in carrito else len(carrito)
+        otras = [i for i in carrito if i != product_id]
+        session["cart"] = otras[:lugar] + [product_id] * cantidad + otras[lugar:]
+
+
+def se_puede_pedir(product):
+    """Las utilitarias se pueden encargar aunque no haya stock. Las únicas, no."""
+    return product["stock"] > 0 or product["kind"] == "utilitaria"
+
+
+def leer_cantidad():
+    """La cantidad pedida, de 1 a 99. Devuelve None si no es válida."""
+    texto = request.form.get("quantity", "1")
+    return int(texto) or None if re.fullmatch(r"[0-9]{1,2}", texto) else None
 
 
 def leer_carrito():
-    """Busca los datos actuales de cada obra y calcula el total."""
+    """Busca los datos actuales de cada obra, separa lo que hay de lo que se encarga y calcula el total."""
     db = get_db()
-    products = [db.execute("SELECT * FROM products WHERE id = ?", (i,)).fetchone() for i in ids_del_carrito()]
-    products = [p for p in products if p is not None]
-    subtotal = sum(p["price"] for p in products if p["available"])
+    items = []
+    for product_id, cantidad in cantidades_del_carrito().items():
+        product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+        if product is None:
+            continue
+        if product["kind"] == "unica":
+            cantidad = 1
+        en_stock = min(cantidad, product["stock"])
+        encargo = cantidad - en_stock if product["kind"] == "utilitaria" else 0
+        items.append({"product": product, "cantidad": cantidad, "en_stock": en_stock, "encargo": encargo,
+                      "disponible": se_puede_pedir(product), "importe": product["price"] * (en_stock + encargo)})
+    subtotal = sum(item["importe"] for item in items)
     porcentaje, motivo = descuento_de(g.user)
     ahorro = round(subtotal * porcentaje / 100)
-    return {"products": products, "subtotal": subtotal, "porcentaje": porcentaje, "motivo": motivo,
+    return {"items": items, "subtotal": subtotal, "porcentaje": porcentaje, "motivo": motivo,
             "ahorro": ahorro, "total": subtotal - ahorro}
 
 
@@ -553,16 +621,26 @@ def cart():
 
 @app.route("/cart/agregar/<int:product_id>", methods=["POST"])
 def add_to_cart(product_id):
-    if not buscar_producto(product_id)["available"]:
+    product, cantidad = buscar_producto(product_id), leer_cantidad()
+    if not se_puede_pedir(product):
         flash("Esa obra ya no está disponible.", "error")
-    elif product_id in ids_del_carrito():
+    elif product_id in cantidades_del_carrito():
         flash("Esa obra ya está en tu carrito.")
-    elif g.user:
-        db = get_db()
-        db.execute("INSERT OR IGNORE INTO cart (user_id, product_id) VALUES (?, ?)", (g.user["id"], product_id))
-        db.commit()
+    elif cantidad is None:
+        flash("La cantidad tiene que ser un número del 1 al 99.", "error")
+        return redirect(url_for("product", product_id=product_id))
     else:
-        session["cart"] = session.get("cart", []) + [product_id]
+        guardar_en_carrito(product_id, cantidad if product["kind"] == "utilitaria" else 1)
+    return redirect(url_for("cart"))
+
+
+@app.route("/cart/cantidad/<int:product_id>", methods=["POST"])
+def change_quantity(product_id):
+    cantidad = leer_cantidad()
+    if cantidad is None:
+        flash("La cantidad tiene que ser un número del 1 al 99.", "error")
+    elif product_id in cantidades_del_carrito() and buscar_producto(product_id)["kind"] == "utilitaria":
+        guardar_en_carrito(product_id, cantidad)
     return redirect(url_for("cart"))
 
 
@@ -589,18 +667,29 @@ def empty_cart():
     return redirect(url_for("cart"))
 
 
+def detalle_de_encargo(item):
+    """Aclara en el mensaje qué parte del pedido hay que hacer."""
+    if not item["encargo"]:
+        return ""
+    if not item["en_stock"]:
+        return " (por encargo)"
+    return f" ({item['en_stock']} en stock y {item['encargo']} por encargo)"
+
+
 @app.route("/checkout", methods=["POST"])
 def checkout():
     """Arma el pedido y abre WhatsApp. El carrito no se vacía, por si se arrepiente."""
     carrito = leer_carrito()
-    disponibles = [p for p in carrito["products"] if p["available"]]
+    disponibles = [item for item in carrito["items"] if item["disponible"]]
     if not disponibles:
         flash("No hay obras disponibles en tu carrito.", "error")
         return redirect(url_for("cart"))
 
-    message = "Hola, quiero comprar los siguientes productos:\n"
-    for p in disponibles:
-        message += f"- {p['title']}: {pesos(p['price'])}\n"
+    solo_encargos = all(item["encargo"] and not item["en_stock"] for item in disponibles)
+    message = f"Hola, quiero {'encargar' if solo_encargos else 'comprar'} los siguientes productos:\n"
+    for item in disponibles:
+        por = f" x {item['cantidad']}" if item["product"]["kind"] == "utilitaria" else ""
+        message += f"- {item['product']['title']}{por}: {pesos(item['importe'])}{detalle_de_encargo(item)}\n"
     if carrito["ahorro"]:
         message += f"\nSubtotal: {pesos(carrito['subtotal'])}\n"
         message += f"Descuento del {carrito['porcentaje']}%: -{pesos(carrito['ahorro'])}\n"

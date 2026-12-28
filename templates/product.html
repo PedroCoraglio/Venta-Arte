@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "_stepper.html" import stepper %}
 {% block title %}{{ product.title }}{% endblock %}
 {% block main %}
 <div class="product-page">
@@ -34,13 +35,24 @@
         <h1>{{ product.title }}</h1>
         <p class="muted">Por Virginia Simonetti | Argentina</p>
         <p class="price">{{ product.price|pesos }}</p>
-        {% if not product.available %}
-        <p><strong>Esta obra ya fue vendida.</strong></p>
+        {% set utilitaria = product.kind == "utilitaria" %}
+        {% if not product.stock %}
+        <p><strong>{{ "Vendida, pero la podés encargar." if utilitaria else "Esta obra ya fue vendida." }}</strong></p>
+        {% elif utilitaria %}
+        <p>{{ product.stock }} en stock. Si necesitás más, el resto se hace por encargo.</p>
+        {% endif %}
+        {% if not product.stock and not utilitaria %}
         {% elif in_cart %}
         <p><a class="btn btn-proced" href="{{ url_for('cart') }}">Ya está en tu carrito: verlo</a></p>
         {% else %}
         <form action="{{ url_for('add_to_cart', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-proced">Agregar al carrito</button>
+            {% if utilitaria %}
+            <div class="quantity-row mb-3">
+                <label for="quantity">Cantidad</label>
+                {{ stepper("quantity", "quantity", 1, 1, 99) }}
+            </div>
+            {% endif %}
+            <button type="submit" class="btn btn-proced">{{ "Agregar al carrito" if product.stock else "Encargar" }}</button>
         </form>
         {% endif %}
         {% if user and user.is_admin %}

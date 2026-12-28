@@ -1,19 +1,28 @@
 {% extends "layout.html" %}
+{% from "_stepper.html" import stepper %}
 {% block title %}Carrito{% endblock %}
 {% block main %}
 <h1 class="page-title">Carrito</h1>
-{% if products %}
+{% if items %}
 <div class="panel">
     {% if not user %}
     <p>Tu carrito puede perderse al cerrar el navegador. Para guardarlo, <a href="{{ url_for('login') }}">iniciá sesión</a>.</p>
     {% endif %}
-    {% for product in products %}
+    {% for item in items %}{% set product = item.product %}
     <div class="cart-item">
         <img src="{{ product.image_path }}" alt="">
         <div>
             <h2><a href="{{ url_for('product', product_id=product.id) }}">{{ product.title }}</a></h2>
-            {% if product.available %}<p>{{ product.price|pesos }}</p>
+            {% if item.disponible %}<p>{{ item.importe|pesos }}{% if item.cantidad > 1 %} <span class="muted">({{ product.price|pesos }} cada una)</span>{% endif %}</p>
             {% else %}<p class="muted">Ya no está disponible, no se suma al total.</p>{% endif %}
+            {% if item.encargo %}<p class="muted">{% if item.en_stock %}{{ item.en_stock }} en stock y {{ item.encargo }} por encargo{% else %}Por encargo{% endif %}</p>{% endif %}
+            {% if product.kind == "utilitaria" %}
+            <form class="quantity-row" data-auto action="{{ url_for('change_quantity', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="visually-hidden" for="quantity-{{ product.id }}">Cantidad</label>
+                {{ stepper("quantity-" ~ product.id, "quantity", item.cantidad, 1, 99) }}
+                <button type="submit" class="btn btn-proced btn-sm" data-save>Actualizar</button>
+            </form>
+            {% endif %}
         </div>
         <form action="{{ url_for('remove_from_cart', product_id=product.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-delete btn-sm">Quitar</button>
@@ -30,7 +39,7 @@
         </form>
         {% if subtotal %}
         <form action="{{ url_for('checkout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-proced">Comprar por WhatsApp</button>
+            <button type="submit" class="btn btn-proced" id="comprar">Comprar por WhatsApp</button>
         </form>
         {% endif %}
     </div>
